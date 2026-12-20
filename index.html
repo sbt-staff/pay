@@ -364,7 +364,7 @@
   <script>
     (function() {
       // =====================================================================
-      // PONTE PUBBLICO GITHUB PAGES -> MOTORE REDIRECT APPS SCRIPT (v. 1.06)
+      // PONTE PUBBLICO GITHUB PAGES -> MOTORE REDIRECT APPS SCRIPT (v. 1.08)
       // Tutte le richieste usano credentials: "omit" (zero cookie Google),
       // eliminando definitivamente l'errore multi-account su smartphone.
       // =====================================================================
@@ -651,6 +651,10 @@
         var isLocked = false;
         var isSubmitting = false;
         var showDigits = false;
+        var canReadClipboard = Boolean(navigator.clipboard && typeof navigator.clipboard.readText === "function");
+        var pasteBtnMode = false;
+        var detectedClipboardPin = "";
+        var clipboardDismissed = false;
         var clientInfo = { ip: "", deviceId: getOrCreateDeviceId() };
         var ipPromise = detectPublicIp(clientInfo);
 
@@ -674,6 +678,7 @@
         function clearBoxes(focusFirst) {
           boxes.forEach(function(b) { b.value = ""; b.classList.remove("filled"); });
           if (focusFirst && !isLocked && boxes[0]) boxes[0].focus();
+          updatePrimaryBtnState();
         }
         function shakeBoxes() {
           pinRow.classList.remove("pin-shake");
@@ -683,6 +688,117 @@
           setTimeout(function() {
             boxes.forEach(function(b) { b.classList.remove("pin-err"); });
           }, 450);
+        }
+
+        function fillBoxesWithPin(pin4) {
+          for (var p = 0; p < boxes.length; p++) {
+            var ch = pin4.charAt(p) || "";
+            boxes[p].value = ch;
+            if (ch) boxes[p].classList.add("filled"); else boxes[p].classList.remove("filled");
+          }
+          updatePrimaryBtnState();
+        }
+
+        function updatePrimaryBtnState() {
+          if (isLocked || isSubmitting) return;
+          var hasTyped = getPinValue().length > 0;
+          if (!hasTyped && !clipboardDismissed && canReadClipboard && (detectedClipboardPin || pasteBtnMode)) {
+            pasteBtnMode = true;
+            btn.textContent = detectedClipboardPin ? ("Incolla PIN (" + detectedClipboardPin + ")") : "Incolla PIN";
+          } else {
+            pasteBtnMode = false;
+            btn.textContent = unlockLabel;
+          }
+        }
+
+        function probeClipboardSilently() {
+          if (!canReadClipboard || isLocked || isSubmitting || clipboardDismissed) return;
+          if (getPinValue().length > 0) {
+            updatePrimaryBtnState();
+            return;
+          }
+          if (navigator.permissions && typeof navigator.permissions.query === "function") {
+            navigator.permissions.query({ name: "clipboard-read" }).then(function(st) {
+              if (st && st.state === "granted") {
+                navigator.clipboard.readText().then(function(txt) {
+                  var cleaned = String(txt || "").trim();
+                  if (/^\d{4}$/.test(cleaned)) {
+                    detectedClipboardPin = cleaned;
+                    pasteBtnMode = true;
+                  } else {
+                    detectedClipboardPin = "";
+                    pasteBtnMode = false;
+                  }
+                  updatePrimaryBtnState();
+                }).catch(function() {
+                  detectedClipboardPin = "";
+                  pasteBtnMode = false;
+                  updatePrimaryBtnState();
+                });
+              } else if (st && st.state === "denied") {
+                detectedClipboardPin = "";
+                pasteBtnMode = false;
+                clipboardDismissed = true;
+                updatePrimaryBtnState();
+              } else {
+                // Su mobile/prima visita il browser non consente lettura silenziosa prima del tocco:
+                // finché i quadratini sono vuoti offriamo "Incolla PIN"; appena si digita torna "Sblocca"
+                detectedClipboardPin = "";
+                pasteBtnMode = true;
+                updatePrimaryBtnState();
+              }
+            }).catch(function() {
+              // Safari iOS / browser senza permissions.query('clipboard-read'):
+              // abilita "Incolla PIN" a quadratini vuoti, torna a "Sblocca" appena si digita
+              detectedClipboardPin = "";
+              pasteBtnMode = true;
+              updatePrimaryBtnState();
+            });
+          } else {
+            detectedClipboardPin = "";
+            pasteBtnMode = true;
+            updatePrimaryBtnState();
+          }
+        }
+
+        function handlePastePinFromButton() {
+          if (isLocked || isSubmitting) return;
+          if (detectedClipboardPin && /^\d{4}$/.test(detectedClipboardPin)) {
+            var readyPin = detectedClipboardPin;
+            detectedClipboardPin = "";
+            err.textContent = "";
+            fillBoxesWithPin(readyPin);
+            submitPin();
+            return;
+          }
+          if (!canReadClipboard) {
+            clipboardDismissed = true;
+            updatePrimaryBtnState();
+            if (boxes[0]) boxes[0].focus();
+            return;
+          }
+          err.textContent = "";
+          navigator.clipboard.readText().then(function(txt) {
+            var cleaned = String(txt || "").trim();
+            if (/^\d{4}$/.test(cleaned)) {
+              fillBoxesWithPin(cleaned);
+              submitPin();
+            } else {
+              clipboardDismissed = true;
+              detectedClipboardPin = "";
+              pasteBtnMode = false;
+              updatePrimaryBtnState();
+              err.textContent = "Nessun PIN di 4 cifre negli appunti: digitalo nei quadratini.";
+              if (boxes[0]) boxes[0].focus();
+            }
+          }).catch(function() {
+            clipboardDismissed = true;
+            detectedClipboardPin = "";
+            pasteBtnMode = false;
+            updatePrimaryBtnState();
+            err.textContent = "Incolla manualmente nel primo quadratino oppure digita le 4 cifre.";
+            if (boxes[0]) boxes[0].focus();
+          });
         }
 
         function startLockCountdown(sec, lv) {
@@ -713,7 +829,7 @@
               setBoxesDisabled(false);
               clearBoxes(true);
               btn.disabled = false;
-              btn.textContent = unlockLabel;
+              updatePrimaryBtnState();
               err.textContent = "Puoi riprovare ora ad inserire il PIN di 4 cifre.";
             } else {
               lockTimer.textContent = fmtTime(rem);
@@ -758,16 +874,16 @@
             } else {
               setBoxesDisabled(false);
               btn.disabled = false;
-              btn.textContent = unlockLabel;
               err.textContent = (res && res.error) ? res.error : "PIN non valido.";
               shakeBoxes();
               clearBoxes(true);
+              probeClipboardSilently();
             }
           }).catch(function() {
             isSubmitting = false;
             setBoxesDisabled(false);
             btn.disabled = false;
-            btn.textContent = unlockLabel;
+            updatePrimaryBtnState();
             err.textContent = "Errore di connessione. Riprova.";
           });
         }
@@ -783,7 +899,12 @@
           box.addEventListener("input", function() {
             if (isLocked || isSubmitting) { box.value = ""; return; }
             var digits = String(box.value || "").replace(/\D/g, "");
-            if (!digits) { box.value = ""; box.classList.remove("filled"); return; }
+            if (!digits) {
+              box.value = "";
+              box.classList.remove("filled");
+              updatePrimaryBtnState();
+              return;
+            }
             if (digits.length > 1) {
               for (var k = 0; k < digits.length && (idx + k) < boxes.length; k++) {
                 boxes[idx + k].value = digits.charAt(k);
@@ -795,6 +916,7 @@
               box.classList.add("filled");
               if (idx < boxes.length - 1) boxes[idx + 1].focus();
             }
+            updatePrimaryBtnState();
             if (getPinValue().length === 4) submitPin();
           });
           box.addEventListener("keydown", function(ev) {
@@ -807,6 +929,7 @@
               } else {
                 box.classList.remove("filled");
               }
+              setTimeout(updatePrimaryBtnState, 0);
             } else if (ev.key === "ArrowLeft" && idx > 0) {
               ev.preventDefault();
               boxes[idx - 1].focus();
@@ -827,13 +950,29 @@
               if (ch) boxes[p].classList.add("filled"); else boxes[p].classList.remove("filled");
             }
             boxes[Math.min(digits.length, boxes.length - 1)].focus();
+            updatePrimaryBtnState();
             if (digits.length === 4) submitPin();
           });
         });
 
         form.addEventListener("submit", function(ev) {
           ev.preventDefault();
+          if (pasteBtnMode && getPinValue().length === 0) {
+            handlePastePinFromButton();
+            return;
+          }
           submitPin();
+        });
+
+        window.addEventListener("focus", function() {
+          clipboardDismissed = false;
+          probeClipboardSilently();
+        });
+        document.addEventListener("visibilitychange", function() {
+          if (!document.hidden) {
+            clipboardDismissed = false;
+            probeClipboardSilently();
+          }
         });
 
         // Ripristino blocco locale e controllo blocco lato server
@@ -847,7 +986,10 @@
           }
         } catch (e) {}
 
-        if (!isLocked && boxes[0]) boxes[0].focus();
+        if (!isLocked) {
+          probeClipboardSilently();
+          if (boxes[0]) boxes[0].focus();
+        }
 
         ipPromise.then(function() {
           return postApi({
