@@ -388,7 +388,7 @@
   <script>
     (function() {
       // =====================================================================
-      // PONTE PUBBLICO GITHUB PAGES -> MOTORE REDIRECT APPS SCRIPT (v. 1.09)
+      // PONTE PUBBLICO GITHUB PAGES -> MOTORE REDIRECT APPS SCRIPT (v. 1.10)
       // Tutte le richieste usano credentials: "omit" (zero cookie Google),
       // eliminando definitivamente l'errore multi-account su smartphone.
       // =====================================================================
@@ -726,11 +726,12 @@
 
         function extractPin4(rawTxt) {
           var s = String(rawTxt || "").trim();
-          if (!s || s.length > 32) return "";
+          if (!s || s.length > 24) return "";
+          if (/https?:\/\/|www\.|@|\.[a-z]{2,}\//i.test(s)) return "";
           if (/^\d{4}$/.test(s)) return s;
-          var onlyDigits = s.replace(/\D/g, "");
-          if (onlyDigits.length === 4) return onlyDigits;
-          return "";
+          if (/^\d[\s-]?\d[\s-]?\d[\s-]?\d$/.test(s)) return s.replace(/\D/g, "");
+          var m = s.match(/^(?:pin|codice|pass(?:word)?)\s*[:=\-]?\s*(\d{4})$/i);
+          return m ? m[1] : "";
         }
 
         function updatePrimaryBtnState() {
@@ -739,17 +740,12 @@
             return;
           }
           var hasTyped = getPinValue().length > 0;
-          if (!hasTyped && !clipboardDismissed && canReadClipboard && (detectedClipboardPin || pasteBtnMode)) {
+          if (!hasTyped && !clipboardDismissed && detectedClipboardPin && /^\d{4}$/.test(detectedClipboardPin)) {
             pasteBtnMode = true;
             btn.textContent = "Incolla PIN";
             if (clipPreview) {
-              if (detectedClipboardPin) {
-                clipPreview.className = "pin-clip-preview";
-                clipPreview.innerHTML = 'PIN negli appunti: <strong>' + esc(detectedClipboardPin) + '</strong>';
-              } else {
-                clipPreview.className = "pin-clip-preview muted";
-                clipPreview.textContent = "Tocca Incolla PIN per leggere e inserire automaticamente le 4 cifre dagli appunti.";
-              }
+              clipPreview.className = "pin-clip-preview";
+              clipPreview.innerHTML = 'PIN negli appunti: <strong>' + esc(detectedClipboardPin) + '</strong>';
             }
           } else {
             pasteBtnMode = false;
@@ -759,49 +755,26 @@
         }
 
         function probeClipboardSilently() {
-          if (!canReadClipboard || isLocked || isSubmitting || clipboardDismissed) return;
+          if (!canReadClipboard || isLocked || isSubmitting || clipboardDismissed) {
+            detectedClipboardPin = "";
+            updatePrimaryBtnState();
+            return;
+          }
           if (getPinValue().length > 0) {
             updatePrimaryBtnState();
             return;
           }
-          if (navigator.permissions && typeof navigator.permissions.query === "function") {
-            navigator.permissions.query({ name: "clipboard-read" }).then(function(st) {
-              if (st && st.state === "granted") {
-                navigator.clipboard.readText().then(function(txt) {
-                  var pin4 = extractPin4(txt);
-                  if (pin4) {
-                    detectedClipboardPin = pin4;
-                    pasteBtnMode = true;
-                  } else {
-                    detectedClipboardPin = "";
-                    pasteBtnMode = false;
-                  }
-                  updatePrimaryBtnState();
-                }).catch(function() {
-                  detectedClipboardPin = "";
-                  pasteBtnMode = false;
-                  updatePrimaryBtnState();
-                });
-              } else if (st && st.state === "denied") {
-                detectedClipboardPin = "";
-                pasteBtnMode = false;
-                clipboardDismissed = true;
-                updatePrimaryBtnState();
-              } else {
-                detectedClipboardPin = "";
-                pasteBtnMode = true;
-                updatePrimaryBtnState();
-              }
-            }).catch(function() {
-              detectedClipboardPin = "";
-              pasteBtnMode = true;
-              updatePrimaryBtnState();
-            });
-          } else {
-            detectedClipboardPin = "";
-            pasteBtnMode = true;
+          // Chiama subito readText() all'apertura così Chrome/Edge chiedono immediatamente
+          // l'autorizzazione appunti (una sola volta); trasforma il pulsante in "Incolla PIN"
+          // SOLO se rileva davvero un PIN valido di 4 cifre negli appunti.
+          navigator.clipboard.readText().then(function(txt) {
+            var pin4 = extractPin4(txt);
+            detectedClipboardPin = pin4 || "";
             updatePrimaryBtnState();
-          }
+          }).catch(function() {
+            detectedClipboardPin = "";
+            updatePrimaryBtnState();
+          });
         }
 
         function handlePastePinFromButton() {
@@ -814,34 +787,7 @@
             submitPin();
             return;
           }
-          if (!canReadClipboard) {
-            clipboardDismissed = true;
-            updatePrimaryBtnState();
-            if (boxes[0]) boxes[0].focus();
-            return;
-          }
-          err.textContent = "";
-          navigator.clipboard.readText().then(function(txt) {
-            var pin4 = extractPin4(txt);
-            if (pin4) {
-              fillBoxesWithPin(pin4);
-              submitPin();
-            } else {
-              clipboardDismissed = true;
-              detectedClipboardPin = "";
-              pasteBtnMode = false;
-              updatePrimaryBtnState();
-              err.textContent = "Nessun PIN di 4 cifre negli appunti: digitalo nei quadratini.";
-              if (boxes[0]) boxes[0].focus();
-            }
-          }).catch(function() {
-            clipboardDismissed = true;
-            detectedClipboardPin = "";
-            pasteBtnMode = false;
-            updatePrimaryBtnState();
-            err.textContent = "Incolla manualmente nel primo quadratino oppure digita le 4 cifre.";
-            if (boxes[0]) boxes[0].focus();
-          });
+          submitPin();
         }
 
         function startLockCountdown(sec, lv) {
