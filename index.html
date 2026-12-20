@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Apertura collegamento...</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2338bdf8'/%3E%3Ctext x='16' y='21' font-family='system-ui,sans-serif' font-size='14' font-weight='800' text-anchor='middle' fill='%2306101e'%3ESL%3C/text%3E%3C/svg%3E">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top center, #142240 0%, #0b1220 70%);
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #111b2e;
+      border: 1px solid #243451;
+      border-radius: 14px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .card-pay {
+      max-width: 470px;
+      text-align: left;
+      padding: 24px 22px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin-bottom: 12px;
+    }
+    .badge-ok {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+    .badge-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+    .badge-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0; color: #94a3b8; font-size: 14px; line-height: 1.5; }
+    .hint { margin-top: 12px; font-size: 12px; color: #64748b; }
+    .hide { display: none !important; }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid #243451;
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      margin: 0 auto 16px;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn {
+      display: inline-block;
+      margin-top: 16px;
+      padding: 11px 18px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      background: #38bdf8;
+      color: #061120;
+      font-weight: 700;
+      font-size: 14px;
+      font-family: inherit;
+      text-decoration: none;
+      text-align: center;
+      width: 100%;
+    }
+    .btn:hover:not(:disabled) { background: #7dd3fc; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .err { margin-top: 12px; color: #fca5a5; font-size: 13px; min-height: 18px; }
+    .lock-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+    .lock-timer {
+      font-size: 24px;
+      font-weight: 800;
+      font-family: ui-monospace, Consolas, monospace;
+      color: #fca5a5;
+      margin: 6px 0 4px;
+      letter-spacing: 1px;
+    }
+    .lock-sub { font-size: 12px; color: #fca5a5; opacity: 0.9; }
+
+    /* PIN 4 QUADRATINI OTP */
+    .pin-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .pin-box {
+      width: 58px;
+      height: 64px;
+      border-radius: 12px;
+      border: 2px solid #243451;
+      background: #0a101d;
+      color: #f1f5f9;
+      font-size: 26px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+      caret-color: #38bdf8;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+    }
+    .pin-box:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+      transform: translateY(-1px);
+    }
+    .pin-box.filled { border-color: #38bdf8; }
+    .pin-box.pin-err { border-color: #ef4444; }
+    .pin-box:disabled { opacity: 0.45; cursor: not-allowed; }
+    @keyframes pinshake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .pin-shake { animation: pinshake 0.35s ease; }
+    .pin-toggle {
+      margin-top: 12px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 4px 8px;
+      font-family: inherit;
+    }
+    .pin-toggle:hover { color: #f1f5f9; }
+
+    /* SCHEDA DI PAGAMENTO PUBBLICA */
+    .pay-head {
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(36, 52, 81, 0.85);
+    }
+    .pay-head-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .pay-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .pay-pill.sepa {
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .pay-pill.custom {
+      background: rgba(167, 139, 250, 0.16);
+      color: #c4b5fd;
+      border-color: rgba(167, 139, 250, 0.4);
+    }
+    .pay-amt {
+      font-size: 17px;
+      font-weight: 800;
+      color: #f8fafc;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 4px 11px;
+    }
+    .pay-title { margin: 0 0 6px; font-size: 20px; line-height: 1.25; color: #f8fafc; }
+    .pay-sub { margin: 0; font-size: 13px; color: #94a3b8; line-height: 1.45; }
+    .pay-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    .pay-row {
+      background: #0a101d;
+      border: 1px solid #1e2d48;
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .pay-row-info { min-width: 0; flex: 1; }
+    .pay-lbl {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 2px;
+    }
+    .pay-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f1f5f9;
+      word-break: break-word;
+    }
+    .pay-val.mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #7dd3fc;
+      font-size: 14px;
+      letter-spacing: 0.6px;
+    }
+    .pay-copy {
+      flex-shrink: 0;
+      padding: 7px 11px;
+      border-radius: 7px;
+      border: 1px solid #243451;
+      background: #17243d;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .pay-copy:hover { border-color: #38bdf8; color: #38bdf8; }
+    .pay-copy.copied {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.6);
+      color: #6ee7b7;
+    }
+    .pay-note {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 9px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      color: #fde68a;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .pay-foot {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .pay-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: #17243d;
+      color: #f1f5f9;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 999;
+    }
+    .pay-toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="card" id="mainCard">
+    <!-- CARICAMENTO INIZIALE -->
+    <div id="loadingView">
+      <div class="spinner"></div>
+      <h1>Verifica collegamento...</h1>
+      <p>Attendi un istante mentre prepariamo la pagina richiesta.</p>
+    </div>
+
+    <!-- STATO / ERRORE -->
+    <div id="statusView" class="hide">
+      <span class="badge" id="stBadge">INFO</span>
+      <h1 id="stTitle">Collegamento non disponibile</h1>
+      <p id="stMsg"></p>
+      <button type="button" class="btn hide" id="stRetryBtn">Riprova</button>
+    </div>
+
+    <!-- REDIRECT URL + PULSANTE SEMPRE ATTIVO APRI/SCARICA DI NUOVO -->
+    <div id="redirectView" class="hide">
+      <div class="spinner" id="rSpin"></div>
+      <span class="badge badge-ok hide" id="rBadge">COLLEGAMENTO PRONTO</span>
+      <h1 id="rTitle">Apertura in corso...</h1>
+      <p id="rDesc">Stiamo avviando automaticamente la pagina o il download richiesto.</p>
+      <a class="btn" id="rActionLink" href="#" rel="noopener noreferrer">Apri / Scarica ora</a>
+      <p class="hint hide" id="rHint">Se la pagina o il download non sono partiti, oppure hai annullato, clicca il pulsante qui sopra per riavviare senza perdere l'accesso.</p>
+    </div>
+
+    <!-- SCHERMATA PIN 4 QUADRATINI OTP -->
+    <div id="pinView" class="hide">
+      <span class="badge" id="pinTopBadge">PROTETTO DA PIN</span>
+      <h1 id="pinTitle">Accesso protetto</h1>
+      <p id="pinSub">Inserisci il PIN numerico a 4 cifre per continuare.</p>
+      <div id="lockBox" class="lock-box hide">
+        <div id="lockTitle">Troppi tentativi errati</div>
+        <div class="lock-timer" id="lockTimer">05:00</div>
+        <div class="lock-sub" id="lockSub">Riprova automaticamente allo scadere del timer.</div>
+      </div>
+      <form id="pinForm">
+        <div class="pin-row" id="pinRow">
+          <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Cifra 1">
+          <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Cifra 2">
+          <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Cifra 3">
+          <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Cifra 4">
+        </div>
+        <button type="button" class="pin-toggle" id="pinToggleBtn">Mostra cifre</button>
+        <button class="btn" type="submit" id="pinBtn">Sblocca collegamento</button>
+      </form>
+      <div class="err" id="pinErr"></div>
+    </div>
+
+    <!-- SCHEDA DI PAGAMENTO PUBBLICA -->
+    <div id="paymentView" class="hide"></div>
+  </div>
+
+  <div class="pay-toast" id="payToast">Copiato negli appunti!</div>
+
+  <script>
+    (function() {
+      // =====================================================================
+      // PONTE PUBBLICO GITHUB PAGES -> MOTORE REDIRECT APPS SCRIPT (v. 1.06)
+      // Tutte le richieste usano credentials: "omit" (zero cookie Google),
+      // eliminando definitivamente l'errore multi-account su smartphone.
+      // =====================================================================
+      var REDIRECT_API_URL = "https://script.google.com/macros/s/AKfycbxXlx_807k-oLQq2pcm0enb13HuLFBPvaz-6qiyfq74uVxMHS90hXnZWIR6STizCViu7Q/exec";
+
+      var mainCard = document.getElementById("mainCard");
+      var loadingView = document.getElementById("loadingView");
+      var statusView = document.getElementById("statusView");
+      var redirectView = document.getElementById("redirectView");
+      var pinView = document.getElementById("pinView");
+      var paymentView = document.getElementById("paymentView");
+      var payToast = document.getElementById("payToast");
+      var toastTimer = null;
+
+      function esc(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function showOnlyView(viewEl, isPaymentCard) {
+        [loadingView, statusView, redirectView, pinView, paymentView].forEach(function(v) {
+          v.classList.add("hide");
+        });
+        viewEl.classList.remove("hide");
+        mainCard.className = isPaymentCard ? "card card-pay" : "card";
+      }
+
+      function showStatus(badge, title, message, allowRetry) {
+        document.title = title || "Collegamento non disponibile";
+        var b = document.getElementById("stBadge");
+        b.textContent = badge || "INFO";
+        b.className = "badge" + (badge === "PAUSA" ? " badge-warn" : (badge === "ERR" || badge === "404" ? " badge-danger" : ""));
+        document.getElementById("stTitle").textContent = title || "Collegamento non disponibile";
+        document.getElementById("stMsg").textContent = message || "";
+        var retryBtn = document.getElementById("stRetryBtn");
+        retryBtn.classList.toggle("hide", !allowRetry);
+        retryBtn.onclick = function() { window.location.reload(); };
+        showOnlyView(statusView, false);
+      }
+
+      function showToast(msg) {
+        payToast.textContent = msg || "Copiato negli appunti!";
+        payToast.className = "pay-toast show";
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() {
+          payToast.className = "pay-toast";
+        }, 2200);
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function copyText(text, msg, btn) {
+        var done = function() {
+          showToast(msg);
+          if (btn) {
+            var old = btn.textContent;
+            btn.textContent = "Copiato ✓";
+            btn.classList.add("copied");
+            setTimeout(function() {
+              btn.textContent = old;
+              btn.classList.remove("copied");
+            }, 1400);
+          }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function() {
+            fallbackCopy(text);
+            done();
+          });
+        } else {
+          fallbackCopy(text);
+          done();
+        }
+      }
+
+      function showRedirect(url, title, fromPin) {
+        document.title = title || "Reindirizzamento...";
+        var spin = document.getElementById("rSpin");
+        var badge = document.getElementById("rBadge");
+        var h1 = document.getElementById("rTitle");
+        var desc = document.getElementById("rDesc");
+        var link = document.getElementById("rActionLink");
+        var hint = document.getElementById("rHint");
+
+        spin.className = "spinner";
+        badge.className = "badge badge-ok hide";
+        badge.textContent = fromPin ? "ACCESSO SBLOCCATO" : "COLLEGAMENTO PRONTO";
+        h1.textContent = fromPin ? (title || "Accesso confermato") : "Apertura in corso...";
+        desc.textContent = "Stiamo avviando automaticamente la pagina o il download richiesto.";
+        link.href = url;
+        link.textContent = fromPin ? "Apri / Scarica di nuovo" : "Apri / Scarica ora";
+        hint.className = fromPin ? "hint" : "hint hide";
+
+        showOnlyView(redirectView, false);
+
+        try { window.location.replace(url); } catch (e) { window.location.href = url; }
+
+        setTimeout(function() {
+          spin.className = "spinner hide";
+          badge.className = "badge badge-ok";
+          h1.textContent = title || "Collegamento pronto";
+          desc.textContent = fromPin
+            ? "Accesso confermato. Se la pagina o il download non sono partiti, oppure hai annullato, clicca qui sotto senza reinserire il PIN."
+            : "Se la pagina o il download non sono partiti, oppure hai annullato, clicca il pulsante qui sotto per riavviare.";
+          link.textContent = "Apri / Scarica di nuovo";
+          hint.className = "hint";
+        }, 2000);
+      }
+
+      function showPaymentCard(p) {
+        document.title = p.title || "Coordinate di pagamento";
+        var pillCls = "pay-pill" + (p.badgeClass === "sepa" ? " sepa" : (p.badgeClass === "custom" ? " custom" : ""));
+        var icon = (p.tipo === "BONIFICO_ISTANTANEO") ? "&#9889; " : (p.tipo === "BONIFICO_ORDINARIO" ? "&#127974; " : "&#128179; ");
+        var amt = p.amountChip ? ('<span class="pay-amt">' + esc(p.amountChip) + '</span>') : '';
+
+        var rowsHtml = "";
+        var list = p.rows || [];
+        for (var i = 0; i < list.length; i++) {
+          var r = list[i];
+          var cpBtn = r.copyable
+            ? ('<button type="button" class="pay-copy" data-cp="' + esc(r.copyVal) + '" data-lb="' + esc(r.label) + '">Copia</button>')
+            : '';
+          rowsHtml +=
+            '<div class="pay-row">' +
+              '<div class="pay-row-info">' +
+                '<span class="pay-lbl">' + esc(r.label) + '</span>' +
+                '<div class="pay-val' + (r.mono ? ' mono' : '') + '">' + esc(r.value) + '</div>' +
+              '</div>' +
+              cpBtn +
+            '</div>';
+        }
+
+        var noteHtml = p.note
+          ? ('<div class="pay-note"><strong>Note / Istruzioni:</strong> ' + esc(p.note) + '</div>')
+          : '';
+
+        paymentView.innerHTML =
+          '<div class="pay-head">' +
+            '<div class="pay-head-top">' +
+              '<span class="' + pillCls + '">' + icon + esc(p.tipoLabel) + '</span>' +
+              amt +
+            '</div>' +
+            '<h1 class="pay-title">' + esc(p.title) + '</h1>' +
+            '<p class="pay-sub">Usa i pulsanti <strong>Copia</strong> per incollare subito le coordinate nella tua app bancaria.</p>' +
+          '</div>' +
+          '<div class="pay-rows">' + rowsHtml + '</div>' +
+          noteHtml +
+          '<button type="button" class="btn" id="btnCopyAllPay">Copia tutti i dati del pagamento</button>' +
+          '<div class="pay-foot">Verifica sempre intestatario e coordinate prima di confermare l\'operazione.</div>';
+
+        showOnlyView(paymentView, true);
+
+        var cbs = paymentView.querySelectorAll("[data-cp]");
+        for (var j = 0; j < cbs.length; j++) {
+          (function(bt) {
+            bt.addEventListener("click", function() {
+              copyText(bt.getAttribute("data-cp") || "", (bt.getAttribute("data-lb") || "Dato") + " copiato!", bt);
+            });
+          })(cbs[j]);
+        }
+        var allBtn = document.getElementById("btnCopyAllPay");
+        if (allBtn) {
+          allBtn.addEventListener("click", function() {
+            copyText(p.copyAllText || "", "Tutti i dati copiati!", allBtn);
+          });
+        }
+      }
+
+      // =====================================================================
+      // GESTIONE PIN 4 QUADRATINI + BLOCCO PROGRESSIVO IP/DISPOSITIVO
+      // =====================================================================
+      function getOrCreateDeviceId() {
+        var k = "sl_dev_id_v1";
+        try {
+          var ex = localStorage.getItem(k);
+          if (ex && ex.length >= 8) return ex;
+          var rnd = "d" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          localStorage.setItem(k, rnd);
+          return rnd;
+        } catch (e) {
+          return "s" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        }
+      }
+
+      function fetchJsonTimeout(url, options, ms) {
+        return new Promise(function(resolve, reject) {
+          var done = false;
+          var t = setTimeout(function() {
+            if (!done) { done = true; reject(new Error("timeout")); }
+          }, ms);
+          fetch(url, options)
+            .then(function(r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.json();
+            })
+            .then(function(d) {
+              if (!done) { done = true; clearTimeout(t); resolve(d); }
+            })
+            .catch(function(e) {
+              if (!done) { done = true; clearTimeout(t); reject(e); }
+            });
+        });
+      }
+
+      function detectPublicIp(clientInfo) {
+        var eps = [
+          "https://api.ipify.org?format=json",
+          "https://api64.ipify.org?format=json",
+          "https://api.seeip.org/jsonip"
+        ];
+        var idx = 0;
+        function tryNext() {
+          if (idx >= eps.length) return Promise.resolve("");
+          var u = eps[idx++];
+          return fetchJsonTimeout(u, { cache: "no-store" }, 2000)
+            .then(function(d) {
+              if (d && d.ip) {
+                clientInfo.ip = String(d.ip).trim();
+                return clientInfo.ip;
+              }
+              return tryNext();
+            })
+            .catch(function() { return tryNext(); });
+        }
+        return tryNext();
+      }
+
+      function postApi(payload) {
+        return fetchJsonTimeout(
+          REDIRECT_API_URL,
+          {
+            method: "POST",
+            credentials: "omit",
+            redirect: "follow",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          },
+          20000
+        );
+      }
+
+      function showPinScreen(info) {
+        var code = info.code;
+        var pinEpoch = String(info.pinEpoch || "none");
+        var isPayment = Boolean(info.isPayment);
+        var title = info.title || (isPayment ? "Scheda protetta" : "Link protetto");
+        var unlockLabel = isPayment ? "Sblocca scheda" : "Sblocca collegamento";
+        var localLockKey = "sl_lk_" + code + "_" + pinEpoch;
+
+        document.title = "Accesso protetto da PIN";
+        document.getElementById("pinTitle").textContent = title;
+        document.getElementById("pinSub").textContent = isPayment
+          ? "Inserisci il PIN numerico a 4 cifre per visualizzare le coordinate di pagamento."
+          : "Inserisci il PIN numerico a 4 cifre per accedere al collegamento.";
+
+        var topBadge = document.getElementById("pinTopBadge");
+        var lockBox = document.getElementById("lockBox");
+        var lockTitle = document.getElementById("lockTitle");
+        var lockTimer = document.getElementById("lockTimer");
+        var form = document.getElementById("pinForm");
+        var pinRow = document.getElementById("pinRow");
+        var boxes = Array.prototype.slice.call(pinRow.querySelectorAll(".pin-box"));
+        var pinToggleBtn = document.getElementById("pinToggleBtn");
+        var btn = document.getElementById("pinBtn");
+        var err = document.getElementById("pinErr");
+
+        btn.textContent = unlockLabel;
+        showOnlyView(pinView, false);
+
+        var countdownId = null;
+        var isLocked = false;
+        var isSubmitting = false;
+        var showDigits = false;
+        var clientInfo = { ip: "", deviceId: getOrCreateDeviceId() };
+        var ipPromise = detectPublicIp(clientInfo);
+
+        function fmtTime(sec) {
+          var m = Math.floor(sec / 60);
+          var s = sec % 60;
+          return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+        }
+        function saveLocalLock(sec, lv) {
+          try { localStorage.setItem(localLockKey, JSON.stringify({ until: Date.now() + sec * 1000, lv: lv || 1 })); } catch (e) {}
+        }
+        function clearLocalLock() {
+          try { localStorage.removeItem(localLockKey); } catch (e) {}
+        }
+        function getPinValue() {
+          return boxes.map(function(b) { return b.value || ""; }).join("");
+        }
+        function setBoxesDisabled(dis) {
+          boxes.forEach(function(b) { b.disabled = dis; });
+        }
+        function clearBoxes(focusFirst) {
+          boxes.forEach(function(b) { b.value = ""; b.classList.remove("filled"); });
+          if (focusFirst && !isLocked && boxes[0]) boxes[0].focus();
+        }
+        function shakeBoxes() {
+          pinRow.classList.remove("pin-shake");
+          boxes.forEach(function(b) { b.classList.add("pin-err"); });
+          void pinRow.offsetWidth;
+          pinRow.classList.add("pin-shake");
+          setTimeout(function() {
+            boxes.forEach(function(b) { b.classList.remove("pin-err"); });
+          }, 450);
+        }
+
+        function startLockCountdown(sec, lv) {
+          if (countdownId) { clearInterval(countdownId); countdownId = null; }
+          var rem = Math.max(1, Math.ceil(Number(sec || 0)));
+          isLocked = true;
+          isSubmitting = false;
+          saveLocalLock(rem, lv);
+          clearBoxes(false);
+          setBoxesDisabled(true);
+          topBadge.className = "badge badge-danger";
+          topBadge.textContent = "ACCESSO BLOCCATO";
+          lockBox.className = "lock-box";
+          lockTitle.textContent = "Troppi tentativi errati (Blocco #" + (lv || 1) + ")";
+          lockTimer.textContent = fmtTime(rem);
+          btn.disabled = true;
+          btn.textContent = "Bloccato (" + fmtTime(rem) + ")";
+          countdownId = setInterval(function() {
+            rem--;
+            if (rem <= 0) {
+              clearInterval(countdownId);
+              countdownId = null;
+              isLocked = false;
+              clearLocalLock();
+              topBadge.className = "badge";
+              topBadge.textContent = "PROTETTO DA PIN";
+              lockBox.className = "lock-box hide";
+              setBoxesDisabled(false);
+              clearBoxes(true);
+              btn.disabled = false;
+              btn.textContent = unlockLabel;
+              err.textContent = "Puoi riprovare ora ad inserire il PIN di 4 cifre.";
+            } else {
+              lockTimer.textContent = fmtTime(rem);
+              btn.textContent = "Bloccato (" + fmtTime(rem) + ")";
+            }
+          }, 1000);
+        }
+
+        function submitPin() {
+          if (isLocked || isSubmitting) return;
+          var pin = getPinValue();
+          if (!/^\d{4}$/.test(pin)) {
+            err.textContent = "Inserisci tutte e 4 le cifre del PIN.";
+            shakeBoxes();
+            return;
+          }
+          isSubmitting = true;
+          err.textContent = "";
+          setBoxesDisabled(true);
+          btn.disabled = true;
+          btn.textContent = "Verifica PIN...";
+
+          ipPromise.then(function() {
+            return postApi({
+              action: "verify_pin",
+              code: code,
+              pin: pin,
+              clientInfo: clientInfo
+            });
+          }).then(function(res) {
+            isSubmitting = false;
+            if (res && res.ok && res.kind === "PAYMENT" && res.payment) {
+              clearLocalLock();
+              showPaymentCard(res.payment);
+            } else if (res && res.ok && res.url && /^https?:\/\//i.test(res.url)) {
+              clearLocalLock();
+              showRedirect(res.url, title, true);
+            } else if (res && res.locked && res.remainingSec > 0) {
+              err.textContent = res.error || "Troppi tentativi errati.";
+              shakeBoxes();
+              startLockCountdown(res.remainingSec, res.blockLevel);
+            } else {
+              setBoxesDisabled(false);
+              btn.disabled = false;
+              btn.textContent = unlockLabel;
+              err.textContent = (res && res.error) ? res.error : "PIN non valido.";
+              shakeBoxes();
+              clearBoxes(true);
+            }
+          }).catch(function() {
+            isSubmitting = false;
+            setBoxesDisabled(false);
+            btn.disabled = false;
+            btn.textContent = unlockLabel;
+            err.textContent = "Errore di connessione. Riprova.";
+          });
+        }
+
+        pinToggleBtn.addEventListener("click", function() {
+          showDigits = !showDigits;
+          boxes.forEach(function(b) { b.type = showDigits ? "tel" : "password"; });
+          pinToggleBtn.textContent = showDigits ? "Nascondi cifre" : "Mostra cifre";
+        });
+
+        boxes.forEach(function(box, idx) {
+          box.addEventListener("focus", function() { box.select(); });
+          box.addEventListener("input", function() {
+            if (isLocked || isSubmitting) { box.value = ""; return; }
+            var digits = String(box.value || "").replace(/\D/g, "");
+            if (!digits) { box.value = ""; box.classList.remove("filled"); return; }
+            if (digits.length > 1) {
+              for (var k = 0; k < digits.length && (idx + k) < boxes.length; k++) {
+                boxes[idx + k].value = digits.charAt(k);
+                boxes[idx + k].classList.add("filled");
+              }
+              boxes[Math.min(idx + digits.length, boxes.length - 1)].focus();
+            } else {
+              box.value = digits;
+              box.classList.add("filled");
+              if (idx < boxes.length - 1) boxes[idx + 1].focus();
+            }
+            if (getPinValue().length === 4) submitPin();
+          });
+          box.addEventListener("keydown", function(ev) {
+            if (ev.key === "Backspace") {
+              if (!box.value && idx > 0) {
+                ev.preventDefault();
+                boxes[idx - 1].value = "";
+                boxes[idx - 1].classList.remove("filled");
+                boxes[idx - 1].focus();
+              } else {
+                box.classList.remove("filled");
+              }
+            } else if (ev.key === "ArrowLeft" && idx > 0) {
+              ev.preventDefault();
+              boxes[idx - 1].focus();
+            } else if (ev.key === "ArrowRight" && idx < boxes.length - 1) {
+              ev.preventDefault();
+              boxes[idx + 1].focus();
+            }
+          });
+          box.addEventListener("paste", function(ev) {
+            if (isLocked || isSubmitting) return;
+            var txt = (ev.clipboardData || window.clipboardData).getData("text") || "";
+            var digits = txt.replace(/\D/g, "").slice(0, 4);
+            if (!digits) return;
+            ev.preventDefault();
+            for (var p = 0; p < boxes.length; p++) {
+              var ch = digits.charAt(p) || "";
+              boxes[p].value = ch;
+              if (ch) boxes[p].classList.add("filled"); else boxes[p].classList.remove("filled");
+            }
+            boxes[Math.min(digits.length, boxes.length - 1)].focus();
+            if (digits.length === 4) submitPin();
+          });
+        });
+
+        form.addEventListener("submit", function(ev) {
+          ev.preventDefault();
+          submitPin();
+        });
+
+        // Ripristino blocco locale e controllo blocco lato server
+        try {
+          var saved = localStorage.getItem(localLockKey);
+          if (saved) {
+            var p = JSON.parse(saved);
+            if (p && p.until > Date.now()) {
+              startLockCountdown((p.until - Date.now()) / 1000, p.lv);
+            }
+          }
+        } catch (e) {}
+
+        if (!isLocked && boxes[0]) boxes[0].focus();
+
+        ipPromise.then(function() {
+          return postApi({
+            action: "check_lock",
+            code: code,
+            clientInfo: clientInfo
+          });
+        }).then(function(st) {
+          if (st && st.locked && st.remainingSec > 0) {
+            startLockCountdown(st.remainingSec, st.blockLevel);
+          }
+        }).catch(function() {});
+      }
+
+      // =====================================================================
+      // AVVIO PRINCIPALE: LETTURA ?sl=... E CHIAMATA ANONIMA AL MOTORE REDIRECT
+      // =====================================================================
+      function extractCode() {
+        var qs = new URLSearchParams(window.location.search);
+        var code = (qs.get("sl") || qs.get("k") || qs.get("code") || qs.get("id") || "").trim();
+        if (!code && window.location.hash) {
+          code = window.location.hash.replace(/^#\/?/, "").trim();
+        }
+        return code;
+      }
+
+      function bootstrap() {
+        var code = extractCode();
+        if (!code) {
+          showStatus("404", "Link non valido", "Indirizzo incompleto o risorsa non trovata.", false);
+          return;
+        }
+
+        var endpoint = REDIRECT_API_URL + "?api=open&sl=" + encodeURIComponent(code);
+        fetchJsonTimeout(
+          endpoint,
+          {
+            method: "GET",
+            credentials: "omit",
+            redirect: "follow",
+            cache: "no-store"
+          },
+          20000
+        ).then(function(res) {
+          if (!res) {
+            showStatus("ERR", "Risposta non valida", "Impossibile caricare il collegamento. Riprova.", true);
+            return;
+          }
+          if (res.ok && res.status === "PAYMENT" && res.payment) {
+            showPaymentCard(res.payment);
+            return;
+          }
+          if (res.ok && res.status === "REDIRECT" && res.url && /^https?:\/\//i.test(res.url)) {
+            showRedirect(res.url, res.title || "Collegamento pronto", false);
+            return;
+          }
+          if (res.ok && res.status === "PIN_REQUIRED" && res.code) {
+            showPinScreen(res);
+            return;
+          }
+          showStatus(
+            res.badge || "INFO",
+            res.title || "Link non disponibile",
+            res.message || "Questo collegamento non è al momento disponibile.",
+            false
+          );
+        }).catch(function() {
+          showStatus(
+            "ERR",
+            "Connessione temporaneamente non disponibile",
+            "Non siamo riusciti a contattare il servizio. Tocca Riprova tra qualche secondo.",
+            true
+          );
+        });
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
