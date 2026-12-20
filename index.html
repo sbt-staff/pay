@@ -162,6 +162,29 @@
       font-family: inherit;
     }
     .pin-toggle:hover { color: #f1f5f9; }
+    .pin-clip-preview {
+      margin-top: 10px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px dashed rgba(56, 189, 248, 0.38);
+      color: #bae6fd;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .pin-clip-preview strong {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 14px;
+      letter-spacing: 3px;
+      color: #6ee7b7;
+      margin-left: 4px;
+    }
+    .pin-clip-preview.muted {
+      background: transparent;
+      border-color: transparent;
+      color: #64748b;
+      padding: 2px 6px;
+    }
 
     /* SCHEDA DI PAGAMENTO PUBBLICA */
     .pay-head {
@@ -351,6 +374,7 @@
         </div>
         <button type="button" class="pin-toggle" id="pinToggleBtn">Mostra cifre</button>
         <button class="btn" type="submit" id="pinBtn">Sblocca collegamento</button>
+        <div class="pin-clip-preview hide" id="pinClipPreview"></div>
       </form>
       <div class="err" id="pinErr"></div>
     </div>
@@ -364,7 +388,7 @@
   <script>
     (function() {
       // =====================================================================
-      // PONTE PUBBLICO GITHUB PAGES -> MOTORE REDIRECT APPS SCRIPT (v. 1.08)
+      // PONTE PUBBLICO GITHUB PAGES -> MOTORE REDIRECT APPS SCRIPT (v. 1.09)
       // Tutte le richieste usano credentials: "omit" (zero cookie Google),
       // eliminando definitivamente l'errore multi-account su smartphone.
       // =====================================================================
@@ -642,6 +666,7 @@
         var boxes = Array.prototype.slice.call(pinRow.querySelectorAll(".pin-box"));
         var pinToggleBtn = document.getElementById("pinToggleBtn");
         var btn = document.getElementById("pinBtn");
+        var clipPreview = document.getElementById("pinClipPreview");
         var err = document.getElementById("pinErr");
 
         btn.textContent = unlockLabel;
@@ -699,15 +724,37 @@
           updatePrimaryBtnState();
         }
 
+        function extractPin4(rawTxt) {
+          var s = String(rawTxt || "").trim();
+          if (!s || s.length > 32) return "";
+          if (/^\d{4}$/.test(s)) return s;
+          var onlyDigits = s.replace(/\D/g, "");
+          if (onlyDigits.length === 4) return onlyDigits;
+          return "";
+        }
+
         function updatePrimaryBtnState() {
-          if (isLocked || isSubmitting) return;
+          if (isLocked || isSubmitting) {
+            if (clipPreview) clipPreview.className = "pin-clip-preview hide";
+            return;
+          }
           var hasTyped = getPinValue().length > 0;
           if (!hasTyped && !clipboardDismissed && canReadClipboard && (detectedClipboardPin || pasteBtnMode)) {
             pasteBtnMode = true;
-            btn.textContent = detectedClipboardPin ? ("Incolla PIN (" + detectedClipboardPin + ")") : "Incolla PIN";
+            btn.textContent = "Incolla PIN";
+            if (clipPreview) {
+              if (detectedClipboardPin) {
+                clipPreview.className = "pin-clip-preview";
+                clipPreview.innerHTML = 'PIN negli appunti: <strong>' + esc(detectedClipboardPin) + '</strong>';
+              } else {
+                clipPreview.className = "pin-clip-preview muted";
+                clipPreview.textContent = "Tocca Incolla PIN per leggere e inserire automaticamente le 4 cifre dagli appunti.";
+              }
+            }
           } else {
             pasteBtnMode = false;
             btn.textContent = unlockLabel;
+            if (clipPreview) clipPreview.className = "pin-clip-preview hide";
           }
         }
 
@@ -721,9 +768,9 @@
             navigator.permissions.query({ name: "clipboard-read" }).then(function(st) {
               if (st && st.state === "granted") {
                 navigator.clipboard.readText().then(function(txt) {
-                  var cleaned = String(txt || "").trim();
-                  if (/^\d{4}$/.test(cleaned)) {
-                    detectedClipboardPin = cleaned;
+                  var pin4 = extractPin4(txt);
+                  if (pin4) {
+                    detectedClipboardPin = pin4;
                     pasteBtnMode = true;
                   } else {
                     detectedClipboardPin = "";
@@ -741,15 +788,11 @@
                 clipboardDismissed = true;
                 updatePrimaryBtnState();
               } else {
-                // Su mobile/prima visita il browser non consente lettura silenziosa prima del tocco:
-                // finché i quadratini sono vuoti offriamo "Incolla PIN"; appena si digita torna "Sblocca"
                 detectedClipboardPin = "";
                 pasteBtnMode = true;
                 updatePrimaryBtnState();
               }
             }).catch(function() {
-              // Safari iOS / browser senza permissions.query('clipboard-read'):
-              // abilita "Incolla PIN" a quadratini vuoti, torna a "Sblocca" appena si digita
               detectedClipboardPin = "";
               pasteBtnMode = true;
               updatePrimaryBtnState();
@@ -779,9 +822,9 @@
           }
           err.textContent = "";
           navigator.clipboard.readText().then(function(txt) {
-            var cleaned = String(txt || "").trim();
-            if (/^\d{4}$/.test(cleaned)) {
-              fillBoxesWithPin(cleaned);
+            var pin4 = extractPin4(txt);
+            if (pin4) {
+              fillBoxesWithPin(pin4);
               submitPin();
             } else {
               clipboardDismissed = true;
